@@ -54,6 +54,122 @@ fn get_categories() -> Vec<&'static str> {
     ]
 }
 
+fn get_tools(category: usize) -> Vec<&'static str> {
+    match category {
+        // RECO
+        0 => vec![
+            "DNS LOOKUP",
+            "WHOIS LOOKUP",
+            "Subdomain Discovery",
+            "IP Geolocation",
+            "ASN Lookup",
+            "Reverse DNS Lookup",
+            "Certificate Lookup",
+            "HTTP Headers Inspector",
+            "Technology Detector",
+            "Website Metadata Extractor",
+        ],
+
+        // NET
+        1 => vec![
+            "NETWORK DISCOVERY",
+            "TCP Port Scanner",
+            "Service Identifier",
+            "Network Interface Inspector",
+            "Local IP Inspector",
+            "Public IP Inspector",
+            "Traceroute",
+            "Ping Monitor",
+            "ARP Table Inspector",
+            "Network Traffic Analyzer",
+        ],
+
+        // WEBSEC
+        2 => vec![
+            "HTTP Request Inspector",
+            "HTTP Response Inspector",
+            "Cookie Analyzer",
+            "Security Headers Checker",
+            "SSL/TLS Analyzer",
+            "CSP Analyzer",
+            "CORS Configuration Checker",
+            "Robots.txt Inspector",
+            "Sitemap Analyzer",
+            "URL Structure Analyzer",
+        ],
+
+        // VUL ANALYSIS
+        3 => vec![
+            "CVE Search",
+            "CVSS Calculator",
+            "Vulnerability Database",
+            "Software Version Checker",
+            "Dependency Analyzer",
+            "Configuration Auditor",
+            "Outdated Software Detector",
+            "Security Advisory Search",
+            "Risk Assessment",
+            "Vulnerability Report Generator",
+        ],
+
+        // OSINT
+        4 => vec![
+            "Username Search",
+            "Domain Intelligence",
+            "Email Domain Inspector",
+            "Public DNS History",
+            "Public Certificate History",
+            "Metadata Extractor",
+            "Public Repository Search",
+            "Website Archive Lookup",
+            "Public IP Intelligence",
+            "Public Exposure Monitor",
+        ],
+
+        // ANALYSIS
+        5 => vec![
+            "Hash Calculator",
+            "File Metadata Inspector",
+            "File Signature Detector",
+            "String Extractor",
+            "Log Analyzer",
+            "JSON Inspector",
+            "Base64 Encoder/Decoder",
+            "URL Encoder/Decoder",
+            "Hexadecimal Converter",
+            "Entropy Analyzer",
+        ],
+
+        // SYS
+        6 => vec![
+            "Process Inspector",
+            "System Information",
+            "Environment Inspector",
+            "Disk Information",
+            "Memory Monitor",
+            "Service Inspector",
+            "Firewall Status Checker",
+            "Permission Auditor",
+            "File Integrity Checker",
+            "System Log Viewer",
+        ],
+
+        7 => vec![
+            "Project Manager",
+            "Target Manager",
+            "Scope Manager",
+            "Notes Manager",
+            "Evidence Manager",
+            "Scan History",
+            "Task Manager",
+            "Report Builder",
+            "PDF Exporter",
+            "HTML Exporter",
+        ],
+        _ => vec![],
+    }
+}
+
 fn display_categories(start: usize, end: usize) -> List<'static> {
     let categories = get_categories();
 
@@ -104,7 +220,7 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
                 }
                 KeyCode::Char('q') | KeyCode::Esc => break Ok(()),
                 KeyCode::Enter => {
-                    // On ajoutera l'ouverture des catégories ensuite.
+                    // Later
                 }
                 _ => {}
             }
