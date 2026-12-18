@@ -9,6 +9,7 @@ use ratatui::{
 
 struct App {
     selected: usize,
+    current_category: Option<usize>,
 }
 
 fn main() -> color_eyre::Result<()> {
@@ -198,8 +199,37 @@ fn display_categories(start: usize, end: usize) -> List<'static> {
         )
 }
 
+fn display_tools(category: usize) -> List<'static> {
+    let tools = get_tools(category);
+
+    let items: Vec<ListItem> = tools
+        .iter()
+        .enumerate()
+        .map(|(i, tool)| {
+            let number = format!("[{:02}]", i + 1);
+
+            ListItem::new(Line::from(vec![
+                Span::styled(number, Style::default().fg(Color::LightBlue).bold()),
+                Span::raw(" "),
+                Span::styled(*tool, Style::default().fg(Color::White).bold()),
+            ]))
+        })
+        .collect();
+
+    List::new(items)
+        .highlight_style(Style::default().bg(Color::Blue).fg(Color::White).bold())
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .border_style(Style::default().fg(Color::LightBlue)),
+        )
+}
+
 fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
-    let mut app = App { selected: 0 };
+    let mut app = App {
+        selected: 0,
+        current_category: None,
+    };
 
     loop {
         terminal.draw(|frame| render(frame, &app))?;
@@ -218,9 +248,20 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
                 KeyCode::Right => {
                     app.selected = (app.selected + 4).min(7);
                 }
-                KeyCode::Char('q') | KeyCode::Esc => break Ok(()),
+                KeyCode::Char('q') => break Ok(()),
+                KeyCode::Esc => {
+                    if app.current_category.is_some() {
+                        app.current_category = None;
+                        app.selected = 0;
+                    } else {
+                        break Ok(());
+                    }
+                }
                 KeyCode::Enter => {
-                    // Later
+                    if app.current_category.is_none() {
+                        app.current_category = Some(app.selected);
+                        app.selected = 0;
+                    }
                 }
                 _ => {}
             }
@@ -254,7 +295,14 @@ fn render(frame: &mut Frame, app: &App) {
         right_state.select(Some(app.selected - 4));
     }
 
-    frame.render_stateful_widget(display_categories(0, 4), columns[0], &mut left_state);
+    if let Some(category) = app.current_category {
+        let mut tool_state = ListState::default();
+        tool_state.select(Some(app.selected));
 
-    frame.render_stateful_widget(display_categories(4, 8), columns[1], &mut right_state);
+        frame.render_stateful_widget(display_tools(category), layout[4], &mut tool_state);
+    } else {
+        frame.render_stateful_widget(display_categories(0, 4), columns[0], &mut left_state);
+
+        frame.render_stateful_widget(display_categories(4, 8), columns[1], &mut right_state);
+    }
 }
