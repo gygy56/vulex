@@ -237,16 +237,20 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
         if let Event::Key(key) = ratatui::crossterm::event::read()? {
             match key.code {
                 KeyCode::Up => {
-                    app.selected = app.selected.saturating_sub(1).max((app.selected / 4) * 4);
+                    app.selected = app.selected.saturating_sub(1);
                 }
                 KeyCode::Down => {
-                    app.selected = (app.selected + 1).min((app.selected / 4) * 4 + 3);
+                    let max = if app.current_category.is_some() { 9 } else { 7 };
+
+                    app.selected = (app.selected + 1).min(max);
                 }
                 KeyCode::Left => {
                     app.selected = app.selected.saturating_sub(4);
                 }
                 KeyCode::Right => {
-                    app.selected = (app.selected + 4).min(7);
+                    if app.current_category.is_none() {
+                        app.selected = (app.selected + 4).min(7);
+                    }
                 }
                 KeyCode::Char('q') => break Ok(()),
                 KeyCode::Esc => {
