@@ -1,0 +1,144 @@
+use ratatui::{
+    DefaultTerminal, Frame,
+    crossterm::event::{Event, KeyCode},
+    layout::{Alignment, Constraint, Layout},
+    style::{Color, Style},
+    text::{Line, Span},
+    widgets::{Block, Borders, List, ListItem, ListState, Paragraph},
+};
+
+struct App {
+    selected: usize,
+}
+
+fn main() -> color_eyre::Result<()> {
+    color_eyre::install()?;
+    ratatui::run(app)?;
+    Ok(())
+}
+
+fn display_vulex() -> Paragraph<'static> {
+    let banner = r#"
+        ██▒   █▓ █    ██  ██▓    ▓█████ ▒██   ██▒
+       ▓██░   █▒ ██  ▓██▒▓██▒    ▓█   ▀ ▒▒ █ █ ▒░
+        ▓██  █▒░▓██  ▒██░▒██░    ▒███   ░░  █   ░
+         ▒██ █░░▓▓█  ░██░▒██░    ▒▓█  ▄  ░ █ █ ▒
+          ▒▀█░  ▒▒█████▓ ░██████▒░▒████▒▒██▒ ▒██▒
+          ░ ▐░  ░▒▓▒ ▒ ▒ ░ ▒░▓  ░░░ ▒░ ░▒▒ ░ ░▓ ░
+          ░ ░░  ░░▒░ ░ ░ ░ ░ ▒  ░ ░ ░  ░░░   ░▒ ░
+            ░░   ░░░ ░ ░   ░ ░      ░    ░    ░
+             ░     ░         ░  ░   ░  ░ ░    ░
+             "#;
+
+    Paragraph::new(banner)
+        .alignment(Alignment::Center)
+        .style(Style::default().fg(Color::LightBlue))
+}
+
+fn display_sbt() -> Paragraph<'static> {
+    Paragraph::new("\n\n         ADVANCED SECURITY TOOLKIT.")
+        .alignment(Alignment::Center)
+        .style(Style::default().fg(Color::Red))
+}
+
+fn get_categories() -> Vec<&'static str> {
+    vec![
+        "RECONNAISSANCE",
+        "NETWORK",
+        "WEB SECURITY",
+        "VULNERABILITY ANALYSIS",
+        "OSINT",
+        "ANALYSIS",
+        "SYSTEM",
+        "PROJECT MANAGEMENT",
+    ]
+}
+
+fn display_categories(start: usize, end: usize) -> List<'static> {
+    let categories = get_categories();
+
+    let items: Vec<ListItem> = categories
+        .iter()
+        .enumerate()
+        .skip(start)
+        .take(end - start)
+        .map(|(i, category)| {
+            let number = format!("[{:02}]", i + 1);
+
+            ListItem::new(Line::from(vec![
+                Span::styled(number, Style::default().fg(Color::LightBlue).bold()),
+                Span::raw(" "),
+                Span::styled(*category, Style::default().fg(Color::White).bold()),
+            ]))
+        })
+        .collect();
+
+    List::new(items)
+        .highlight_style(Style::default().bg(Color::Blue).fg(Color::White).bold())
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .border_style(Style::default().fg(Color::LightBlue)),
+        )
+}
+
+fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
+    let mut app = App { selected: 0 };
+
+    loop {
+        terminal.draw(|frame| render(frame, &app))?;
+
+        if let Event::Key(key) = ratatui::crossterm::event::read()? {
+            match key.code {
+                KeyCode::Up => {
+                    app.selected = app.selected.saturating_sub(1).max((app.selected / 4) * 4);
+                }
+                KeyCode::Down => {
+                    app.selected = (app.selected + 1).min((app.selected / 4) * 4 + 3);
+                }
+                KeyCode::Left => {
+                    app.selected = app.selected.saturating_sub(4);
+                }
+                KeyCode::Right => {
+                    app.selected = (app.selected + 4).min(7);
+                }
+                KeyCode::Char('q') | KeyCode::Esc => break Ok(()),
+                KeyCode::Enter => {
+                    // On ajoutera l'ouverture des catégories ensuite.
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+fn render(frame: &mut Frame, app: &App) {
+    let layout = Layout::vertical([
+        Constraint::Fill(1),
+        Constraint::Length(10),
+        Constraint::Length(3),
+        Constraint::Length(1),
+        Constraint::Fill(1),
+    ])
+    .split(frame.area());
+
+    let columns = Layout::horizontal([Constraint::Percentage(50), Constraint::Percentage(50)])
+        .split(layout[4]);
+
+    frame.render_widget(display_vulex(), layout[1]);
+    frame.render_widget(display_sbt(), layout[2]);
+    frame.render_widget(Block::new().borders(Borders::BOTTOM), layout[3]);
+
+    let mut left_state = ListState::default();
+    let mut right_state = ListState::default();
+
+    if app.selected < 4 {
+        left_state.select(Some(app.selected));
+    } else {
+        right_state.select(Some(app.selected - 4));
+    }
+
+    frame.render_stateful_widget(display_categories(0, 4), columns[0], &mut left_state);
+
+    frame.render_stateful_widget(display_categories(4, 8), columns[1], &mut right_state);
+}
