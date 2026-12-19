@@ -5,12 +5,25 @@ pub mod tools;
 use ratatui::{
     Frame,
     layout::{Constraint, Layout},
-    widgets::{Block, Borders, ListState},
+    widgets::{Block, Borders, ListState, Paragraph},
 };
 
 use crate::{app::App, tools as tool_data};
 
 pub fn render(frame: &mut Frame, app: &App) {
+    if app.current_tool.is_some() {
+        if app.current_category == Some(0) && app.current_tool == Some(0) {
+            crate::screens::dns_lookup::render(frame, app);
+        } else {
+            let placeholder = Paragraph::new("TOOL NOT IMPLEMENTED YET")
+                .block(Block::default().borders(Borders::ALL));
+
+            frame.render_widget(placeholder, frame.area());
+        }
+
+        return;
+    }
+
     let layout = Layout::vertical([
         Constraint::Fill(1),
         Constraint::Length(10),

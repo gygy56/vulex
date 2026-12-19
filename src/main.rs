@@ -1,6 +1,7 @@
 use ratatui::{DefaultTerminal, crossterm::event::Event};
 
 mod app;
+mod screens;
 mod tools;
 mod ui;
 
