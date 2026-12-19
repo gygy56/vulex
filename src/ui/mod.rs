@@ -1,5 +1,6 @@
 pub mod banner;
 pub mod categories;
+pub mod theme;
 pub mod tools;
 
 use ratatui::{

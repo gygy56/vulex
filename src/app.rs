@@ -6,6 +6,12 @@ pub struct App {
     pub current_tool: Option<usize>,
     pub domain: String,
     pub cursor_position: usize,
+    pub is_loading: bool,
+    pub loading_frame: usize,
+    pub dns_ipv4: Vec<String>,
+    pub dns_ipv6: Vec<String>,
+    pub dns_error: Option<String>,
+    pub lookup_requested: bool,
 }
 
 impl App {
@@ -16,12 +22,29 @@ impl App {
             current_tool: None,
             domain: String::new(),
             cursor_position: 0,
+            is_loading: false,
+            loading_frame: 0,
+            dns_ipv4: Vec::new(),
+            dns_ipv6: Vec::new(),
+            dns_error: None,
+            lookup_requested: false,
         }
     }
 
     pub fn handle_key(&mut self, key: KeyCode) -> bool {
         if self.current_category == Some(0) && self.current_tool == Some(0) {
             match key {
+                KeyCode::Enter => {
+                    if self.is_valid_domain() {
+                        self.is_loading = true;
+                        self.lookup_requested = true;
+                        self.dns_ipv4.clear();
+                        self.dns_ipv6.clear();
+                        self.dns_error = None;
+                    }
+                    return true;
+                }
+
                 KeyCode::Char(c) => {
                     let mut chars: Vec<char> = self.domain.chars().collect();
                     chars.insert(self.cursor_position, c);
@@ -62,34 +85,40 @@ impl App {
 
         match key {
             KeyCode::Up => {
-                self.selected = self.selected.saturating_sub(1);
+                if self.current_tool.is_none() {
+                    self.selected = self.selected.saturating_sub(1);
+                }
             }
-            KeyCode::Down => {
-                let max = if self.current_tool.is_some() {
-                    0
-                } else if self.current_category.is_some() {
-                    9
-                } else {
-                    7
-                };
 
-                self.selected = (self.selected + 1).min(max);
+            KeyCode::Down => {
+                if self.current_tool.is_none() {
+                    let max = if self.current_category.is_some() {
+                        9
+                    } else {
+                        7
+                    };
+
+                    self.selected = (self.selected + 1).min(max);
+                }
             }
+
             KeyCode::Left => {
                 if self.current_category.is_none() && self.current_tool.is_none() {
                     self.selected = self.selected.saturating_sub(4);
                 }
             }
+
             KeyCode::Right => {
                 if self.current_category.is_none() && self.current_tool.is_none() {
                     self.selected = (self.selected + 4).min(7);
                 }
             }
+
             KeyCode::Char('q') => return false,
+
             KeyCode::Esc => {
                 if self.current_tool.is_some() {
                     self.current_tool = None;
-                    self.selected = 0;
                 } else if self.current_category.is_some() {
                     self.current_category = None;
                     self.selected = 0;
@@ -97,8 +126,9 @@ impl App {
                     return false;
                 }
             }
+
             KeyCode::Enter => {
-                if let Some(category) = self.current_category {
+                if self.current_category.is_some() {
                     if self.current_tool.is_none() {
                         self.current_tool = Some(self.selected);
                     }
@@ -111,5 +141,17 @@ impl App {
         }
 
         true
+    }
+
+    pub fn is_valid_domain(&self) -> bool {
+        let domain = self.domain.trim();
+
+        !domain.is_empty()
+            && domain.contains('.')
+            && !domain.starts_with('.')
+            && !domain.ends_with('.')
+            && !domain.contains("..")
+            && !domain.contains("://")
+            && !domain.contains('/')
     }
 }
