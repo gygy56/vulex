@@ -15,6 +15,8 @@ pub fn render(frame: &mut Frame, app: &App) {
     if app.current_tool.is_some() {
         if app.current_category == Some(0) && app.current_tool == Some(0) {
             crate::screens::dns_lookup::render(frame, app);
+        } else if app.current_category == Some(0) && app.current_tool == Some(1) {
+            crate::screens::whois_lookup::render(frame, app);
         } else {
             let placeholder = Paragraph::new("TOOL NOT IMPLEMENTED YET")
                 .block(Block::default().borders(Borders::ALL));

@@ -1,3 +1,4 @@
+use crate::rdap::client::WhoisData;
 use ratatui::{
     DefaultTerminal,
     crossterm::event::{self, Event},
@@ -12,6 +13,11 @@ mod screens;
 mod tools;
 mod ui;
 
+enum LookupResult {
+    Dns(Result<Vec<String>, String>, Result<Vec<String>, String>),
+    Whois(WhoisData),
+}
+
 fn main() -> color_eyre::Result<()> {
     color_eyre::install()?;
     ratatui::run(app)?;
@@ -24,7 +30,7 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
 
     let runtime = tokio::runtime::Runtime::new().map_err(std::io::Error::other)?;
 
-    let (tx, rx) = mpsc::channel();
+    let (tx, rx) = mpsc::channel::<LookupResult>();
 
     loop {
         terminal.draw(|frame| ui::render(frame, &app))?;
@@ -39,35 +45,41 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
             runtime.spawn(async move {
                 let ipv4 = dns::resolver::lookup_a(&domain).await;
                 let ipv6 = dns::resolver::lookup_aaaa(&domain).await;
-                let _ = tx.send((ipv4, ipv6));
+                let _ = tx.send(LookupResult::Dns(ipv4, ipv6));
             });
         }
 
-        // Receive DNS results
-        if let Ok((ipv4, ipv6)) = rx.try_recv() {
+        // Receive lookup results
+        if let Ok(result) = rx.try_recv() {
             app.is_loading = false;
 
-            match ipv4 {
-                Ok(addresses) => {
-                    app.dns_ipv4 = addresses;
-                }
-                Err(error) => {
-                    app.dns_ipv4.clear();
-                    app.dns_error = Some(format!("IPv4: {}", error));
-                }
-            }
+            match result {
+                LookupResult::Dns(ipv4, ipv6) => {
+                    match ipv4 {
+                        Ok(addresses) => {
+                            app.dns_ipv4 = addresses;
+                        }
+                        Err(error) => {
+                            app.dns_ipv4.clear();
+                            app.dns_error = Some(format!("IPv4: {}", error));
+                        }
+                    }
 
-            match ipv6 {
-                Ok(addresses) => {
-                    app.dns_ipv6 = addresses;
-                }
-                Err(error) => {
-                    app.dns_ipv6.clear();
+                    match ipv6 {
+                        Ok(addresses) => {
+                            app.dns_ipv6 = addresses;
+                        }
+                        Err(error) => {
+                            app.dns_ipv6.clear();
 
-                    if app.dns_error.is_none() {
-                        app.dns_error = Some(format!("IPv6: {}", error));
+                            if app.dns_error.is_none() {
+                                app.dns_error = Some(format!("IPv6: {}", error));
+                            }
+                        }
                     }
                 }
+
+                LookupResult::Whois(data) => app.whois_data = Some(data),
             }
         }
 

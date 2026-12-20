@@ -1,3 +1,4 @@
+use crate::rdap::client::{self, WhoisData};
 use ratatui::crossterm::event::KeyCode;
 
 pub struct App {
@@ -12,6 +13,7 @@ pub struct App {
     pub dns_ipv6: Vec<String>,
     pub dns_error: Option<String>,
     pub lookup_requested: bool,
+    pub whois_data: Option<WhoisData>,
 }
 
 impl App {
@@ -28,6 +30,7 @@ impl App {
             dns_ipv6: Vec::new(),
             dns_error: None,
             lookup_requested: false,
+            whois_data: None,
         }
     }
 
