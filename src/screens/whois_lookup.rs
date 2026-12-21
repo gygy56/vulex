@@ -96,9 +96,12 @@ pub fn render(frame: &mut Frame, app: &App) {
 
     let results_text = if app.is_loading {
         "Retrieving registration information...".to_string()
-    } else if !rdap::client.is_empty()
-
-    else {
+    } else if let Some(data) = &app.whois_data {
+        format!(
+            "domain name: {}\nregistrar: {}",
+            data.domain_name, data.registrar_name
+        )
+    } else {
         "No WHOIS data available".to_string()
     };
 

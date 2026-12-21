@@ -102,13 +102,13 @@ pub fn render(frame: &mut Frame, app: &App) {
             app.dns_ipv4.join("\n"),
             app.dns_ipv6.join("\n")
         )
-    } else if let Some(error) = &app.dns_error {
+    } else if let Some(error) = &app.lookup_error {
         format!("DNS lookup failed:\n{}", error)
     } else {
         "DNS records will appear here".to_string()
     };
 
-    let results_color = if app.dns_error.is_some() {
+    let results_color = if app.lookup_error.is_some() {
         theme::DANGER
     } else if !app.dns_ipv4.is_empty() || !app.dns_ipv6.is_empty() {
         theme::SUCCESS

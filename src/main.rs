@@ -1,4 +1,4 @@
-use crate::rdap::client::WhoisData;
+use crate::{app::LookupRequest, rdap::client::WhoisData};
 use ratatui::{
     DefaultTerminal,
     crossterm::event::{self, Event},
@@ -15,7 +15,7 @@ mod ui;
 
 enum LookupResult {
     Dns(Result<Vec<String>, String>, Result<Vec<String>, String>),
-    Whois(WhoisData),
+    Whois(Result<WhoisData, String>),
 }
 
 fn main() -> color_eyre::Result<()> {
@@ -36,17 +36,27 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
         terminal.draw(|frame| ui::render(frame, &app))?;
 
         // Launch DNS lookup
-        if app.lookup_requested {
-            app.lookup_requested = false;
-
-            let domain = app.domain.clone();
+        if let Some(request) = app.lookup_request.take() {
             let tx = tx.clone();
 
-            runtime.spawn(async move {
-                let ipv4 = dns::resolver::lookup_a(&domain).await;
-                let ipv6 = dns::resolver::lookup_aaaa(&domain).await;
-                let _ = tx.send(LookupResult::Dns(ipv4, ipv6));
-            });
+            match request {
+                LookupRequest::Dns(domain) => {
+                    runtime.spawn(async move {
+                        // DNS
+                        let ipv4 = dns::resolver::lookup_a(&domain).await;
+                        let ipv6 = dns::resolver::lookup_aaaa(&domain).await;
+                        let _ = tx.send(LookupResult::Dns(ipv4, ipv6));
+                    });
+                }
+                LookupRequest::Whois(domain) => {
+                    runtime.spawn(async move {
+                        let data = rdap::client::lookup_domain(&domain)
+                            .await
+                            .map_err(|error| error.to_string());
+                        let _ = tx.send(LookupResult::Whois(data));
+                    });
+                }
+            }
         }
 
         // Receive lookup results
@@ -61,7 +71,7 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
                         }
                         Err(error) => {
                             app.dns_ipv4.clear();
-                            app.dns_error = Some(format!("IPv4: {}", error));
+                            app.lookup_error = Some(format!("IPv4: {}", error));
                         }
                     }
 
@@ -72,14 +82,17 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
                         Err(error) => {
                             app.dns_ipv6.clear();
 
-                            if app.dns_error.is_none() {
-                                app.dns_error = Some(format!("IPv6: {}", error));
+                            if app.lookup_error.is_none() {
+                                app.lookup_error = Some(format!("IPv6: {}", error));
                             }
                         }
                     }
                 }
 
-                LookupResult::Whois(data) => app.whois_data = Some(data),
+                LookupResult::Whois(data) => match data {
+                    Ok(data) => app.whois_data = Some(data),
+                    Err(error) => app.lookup_error = Some(error),
+                },
             }
         }
 

@@ -1,5 +1,13 @@
-use crate::rdap::client::{self, WhoisData};
+use crate::{
+    rdap::client::{self, WhoisData},
+    screens::whois_lookup,
+};
 use ratatui::crossterm::event::KeyCode;
+
+pub enum LookupRequest {
+    Dns(String),
+    Whois(String),
+}
 
 pub struct App {
     pub selected: usize,
@@ -11,8 +19,8 @@ pub struct App {
     pub loading_frame: usize,
     pub dns_ipv4: Vec<String>,
     pub dns_ipv6: Vec<String>,
-    pub dns_error: Option<String>,
-    pub lookup_requested: bool,
+    pub lookup_error: Option<String>,
+    pub lookup_request: Option<LookupRequest>,
     pub whois_data: Option<WhoisData>,
 }
 
@@ -28,22 +36,34 @@ impl App {
             loading_frame: 0,
             dns_ipv4: Vec::new(),
             dns_ipv6: Vec::new(),
-            dns_error: None,
-            lookup_requested: false,
+            lookup_error: None,
+            lookup_request: None,
             whois_data: None,
         }
     }
 
     pub fn handle_key(&mut self, key: KeyCode) -> bool {
-        if self.current_category == Some(0) && self.current_tool == Some(0) {
+        if self.current_category == Some(0)
+            && (self.current_tool == Some(0) || self.current_tool == Some(1))
+        {
             match key {
                 KeyCode::Enter => {
                     if self.is_valid_domain() {
                         self.is_loading = true;
-                        self.lookup_requested = true;
                         self.dns_ipv4.clear();
                         self.dns_ipv6.clear();
-                        self.dns_error = None;
+                        self.lookup_error = None;
+
+                        match self.current_tool {
+                            Some(0) => {
+                                self.lookup_request = Some(LookupRequest::Dns(self.domain.clone()));
+                            }
+                            Some(1) => {
+                                self.lookup_request =
+                                    Some(LookupRequest::Whois(self.domain.clone()))
+                            }
+                            _ => {}
+                        }
                     }
                     return true;
                 }
