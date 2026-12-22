@@ -1,115 +1,56 @@
-use crate::{app::LookupRequest, rdap::client::WhoisData};
-use ratatui::{
-    DefaultTerminal,
-    crossterm::event::{self, Event},
-};
-use std::sync::mpsc;
-use std::time::{Duration, Instant};
-
 mod app;
-mod dns;
-mod rdap;
-mod screens;
+mod catalog;
+mod error;
+mod net;
+mod report;
+mod tasks;
 mod tools;
 mod ui;
+mod validation;
 
-enum LookupResult {
-    Dns(Result<Vec<String>, String>, Result<Vec<String>, String>),
-    Whois(Result<WhoisData, String>),
-}
+use std::time::Duration;
+
+use ratatui::{
+    DefaultTerminal,
+    crossterm::event::{self, Event, KeyEventKind},
+};
+
+use crate::{
+    app::{Action, App},
+    tasks::TaskRunner,
+};
+
+/// Also the refresh period of the loading animation.
+const TICK: Duration = Duration::from_millis(100);
 
 fn main() -> color_eyre::Result<()> {
     color_eyre::install()?;
-    ratatui::run(app)?;
+    ratatui::run(run)?;
     Ok(())
 }
 
-fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
-    let mut app = app::App::new();
-    let mut last_animation = Instant::now();
-
-    let runtime = tokio::runtime::Runtime::new().map_err(std::io::Error::other)?;
-
-    let (tx, rx) = mpsc::channel::<LookupResult>();
+/// Event loop: draw, collect finished tasks, then handle the keyboard.
+fn run(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
+    let mut app = App::new();
+    let mut tasks = TaskRunner::new()?;
 
     loop {
-        terminal.draw(|frame| ui::render(frame, &app))?;
+        terminal.draw(|frame| ui::render(frame, &mut app))?;
 
-        // Launch DNS lookup
-        if let Some(request) = app.lookup_request.take() {
-            let tx = tx.clone();
-
-            match request {
-                LookupRequest::Dns(domain) => {
-                    runtime.spawn(async move {
-                        // DNS
-                        let ipv4 = dns::resolver::lookup_a(&domain).await;
-                        let ipv6 = dns::resolver::lookup_aaaa(&domain).await;
-                        let _ = tx.send(LookupResult::Dns(ipv4, ipv6));
-                    });
-                }
-                LookupRequest::Whois(domain) => {
-                    runtime.spawn(async move {
-                        let data = rdap::client::lookup_domain(&domain)
-                            .await
-                            .map_err(|error| error.to_string());
-                        let _ = tx.send(LookupResult::Whois(data));
-                    });
-                }
-            }
+        while let Some(outcome) = tasks.try_recv() {
+            app.apply(outcome);
         }
 
-        // Receive lookup results
-        if let Ok(result) = rx.try_recv() {
-            app.is_loading = false;
-
-            match result {
-                LookupResult::Dns(ipv4, ipv6) => {
-                    match ipv4 {
-                        Ok(addresses) => {
-                            app.dns_ipv4 = addresses;
-                        }
-                        Err(error) => {
-                            app.dns_ipv4.clear();
-                            app.lookup_error = Some(format!("IPv4: {}", error));
-                        }
-                    }
-
-                    match ipv6 {
-                        Ok(addresses) => {
-                            app.dns_ipv6 = addresses;
-                        }
-                        Err(error) => {
-                            app.dns_ipv6.clear();
-
-                            if app.lookup_error.is_none() {
-                                app.lookup_error = Some(format!("IPv6: {}", error));
-                            }
-                        }
-                    }
-                }
-
-                LookupResult::Whois(data) => match data {
-                    Ok(data) => app.whois_data = Some(data),
-                    Err(error) => app.lookup_error = Some(error),
-                },
-            }
-        }
-
-        // Handle keyboard
-        if event::poll(Duration::from_millis(100))?
+        // Windows also reports key releases, which would type every character twice.
+        if event::poll(TICK)?
             && let Event::Key(key) = event::read()?
-            && !app.handle_key(key.code)
+            && key.kind != KeyEventKind::Release
         {
-            break;
-        }
-
-        // Loading animation
-        if app.is_loading && last_animation.elapsed() >= Duration::from_millis(350) {
-            app.loading_frame = (app.loading_frame + 1) % 4;
-            last_animation = Instant::now();
+            match app.handle_key(key.code) {
+                Action::Quit => return Ok(()),
+                Action::Run(job) => tasks.spawn(job),
+                Action::Continue => {}
+            }
         }
     }
-
-    Ok(())
 }

@@ -2708,7 +2708,6 @@ name = "test_run"
 version = "0.1.0"
 dependencies = [
  "color-eyre",
- "crossterm",
  "hickory-resolver",
  "ratatui",
  "rdap",
